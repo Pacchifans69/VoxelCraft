@@ -51,59 +51,65 @@ public class Block {
      * 关键修正：统一所有面的绕序（Winding Order），确保所有朝外的面都被算作“正面”。
      */
     public static Vector3f[] getFaceVertices(int faceDir, float x, float y, float z) {
-        float size = 0.5f;
+        // [核心修复]
+        // 之前：float size = 0.5f; 使用 x-size 到 x+size (居中模式)
+        // 现在：删除 size，直接使用 0.0 到 1.0 (角点模式)
+        // 这让 视觉几何体 与 DDA整数网格 完美对齐
+
+        float minX = x;
+        float maxX = x + 1.0f;
+        float minY = y;
+        float maxY = y + 1.0f;
+        float minZ = z;
+        float maxZ = z + 1.0f;
 
         switch (faceDir) {
             case 0: // Front (Z+)
-                // 之前导致透明是因为逆时针/顺时针反了，现在调整顺序
                 return new Vector3f[]{
-                        new Vector3f(x - size, y + size, z + size), // 左上
-                        new Vector3f(x + size, y + size, z + size), // 右上
-                        new Vector3f(x + size, y - size, z + size), // 右下
-                        new Vector3f(x - size, y - size, z + size)  // 左下
+                        new Vector3f(minX, maxY, maxZ),
+                        new Vector3f(maxX, maxY, maxZ),
+                        new Vector3f(maxX, minY, maxZ),
+                        new Vector3f(minX, minY, maxZ)
                 };
 
             case 1: // Back (Z-)
-                // 同样反转顺序
                 return new Vector3f[]{
-                        new Vector3f(x + size, y + size, z - size), // 右上 (相对Back视角的左上)
-                        new Vector3f(x - size, y + size, z - size),
-                        new Vector3f(x - size, y - size, z - size),
-                        new Vector3f(x + size, y - size, z - size)
+                        new Vector3f(maxX, maxY, minZ),
+                        new Vector3f(minX, maxY, minZ),
+                        new Vector3f(minX, minY, minZ),
+                        new Vector3f(maxX, minY, minZ)
                 };
 
             case 2: // Left (X-)
                 return new Vector3f[]{
-                        new Vector3f(x - size, y + size, z - size),
-                        new Vector3f(x - size, y + size, z + size),
-                        new Vector3f(x - size, y - size, z + size),
-                        new Vector3f(x - size, y - size, z - size)
+                        new Vector3f(minX, maxY, minZ),
+                        new Vector3f(minX, maxY, maxZ),
+                        new Vector3f(minX, minY, maxZ),
+                        new Vector3f(minX, minY, minZ)
                 };
 
             case 3: // Right (X+)
                 return new Vector3f[]{
-                        new Vector3f(x + size, y + size, z + size),
-                        new Vector3f(x + size, y + size, z - size),
-                        new Vector3f(x + size, y - size, z - size),
-                        new Vector3f(x + size, y - size, z + size)
+                        new Vector3f(maxX, maxY, maxZ),
+                        new Vector3f(maxX, maxY, minZ),
+                        new Vector3f(maxX, minY, minZ),
+                        new Vector3f(maxX, minY, maxZ)
                 };
 
             case 4: // Top (Y+)
-                // 你反馈这个面之前是能看到的，所以保持你现在的代码逻辑
-                // 这里用的是我推测能让你看到的那个正确版本
                 return new Vector3f[]{
-                        new Vector3f(x - size, y + size, z + size), // 左前
-                        new Vector3f(x - size, y + size, z - size), // 左后
-                        new Vector3f(x + size, y + size, z - size), // 右后
-                        new Vector3f(x + size, y + size, z + size)  // 右前
+                        new Vector3f(minX, maxY, maxZ),
+                        new Vector3f(minX, maxY, minZ),
+                        new Vector3f(maxX, maxY, minZ),
+                        new Vector3f(maxX, maxY, maxZ)
                 };
 
             case 5: // Bottom (Y-)
                 return new Vector3f[]{
-                        new Vector3f(x - size, y - size, z - size),
-                        new Vector3f(x - size, y - size, z + size),
-                        new Vector3f(x + size, y - size, z + size),
-                        new Vector3f(x + size, y - size, z - size)
+                        new Vector3f(minX, minY, minZ),
+                        new Vector3f(minX, minY, maxZ),
+                        new Vector3f(maxX, minY, maxZ),
+                        new Vector3f(maxX, minY, minZ)
                 };
 
             default:

@@ -1,5 +1,4 @@
 package render;
-
 import render.math.Matrix4f;
 import render.math.Vector3f;
 import world.World;
@@ -107,7 +106,16 @@ public class Camera {
         return world.isSolid(x, y, z);
     }
 
-    // Getter/Setter 补充
+    public Vector3f getDirection() {
+        Vector3f forward = new Vector3f(0, 0, -1);
+
+        Matrix4f rotMat = Matrix4f.rotationY(this.rotation.y)
+                .mul(Matrix4f.rotationX(this.rotation.x));
+
+        return rotMat.transform(forward).normalize();
+    }
+
+
     public Vector3f getRotation() {
         return rotation;
     }

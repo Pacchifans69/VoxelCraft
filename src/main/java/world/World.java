@@ -70,6 +70,40 @@ public class World {
         // 只有非空气方块才算 Solid
         return block != null && block.getId() != Block.AIR;
     }
+
+    public void setBlock(int x, int y, int z, byte id) {
+        // 边界检查
+        if (y < 0 || y >= Chunk.HEIGHT) return;
+
+        // 计算 Chunk 索引
+        int chunkX = x / Chunk.SIZE;
+        int chunkZ = z / Chunk.SIZE;
+
+        // 获取 Chunk (加入越界保护)
+        if (chunkX < 0 || chunkX >= 8 || chunkZ < 0 || chunkZ >= 8) return;
+        Chunk c = chunkMap[chunkX][chunkZ];
+        if (c == null) return;
+
+        // 计算 Chunk 内相对坐标
+        int localX = x % Chunk.SIZE;
+        int localZ = z % Chunk.SIZE;
+        // Java 负数取模需要特殊处理，但这里我们假设都在正数范围内
+
+        // 更新方块数据
+        c.setBlock(localX, y, localZ, id);
+
+        // --- 触发网格重建 (重点) ---
+        // 1. 重建当前 Chunk
+        c.rebuildMesh(this);
+
+        // 2. 高级特性：如果方块在边缘，还得重建邻居 Chunk，否则会看到透明窟窿
+        // 为了代码简单，暂时只重建自己，如果看到边界有透视缝隙，说明需要重建邻居
+        if (localX == 0 && chunkX > 0) chunkMap[chunkX - 1][chunkZ].rebuildMesh(this);
+        if (localX == Chunk.SIZE - 1 && chunkX < 7) chunkMap[chunkX + 1][chunkZ].rebuildMesh(this);
+        if (localZ == 0 && chunkZ > 0) chunkMap[chunkX][chunkZ - 1].rebuildMesh(this);
+        if (localZ == Chunk.SIZE - 1 && chunkZ < 7) chunkMap[chunkX][chunkZ + 1].rebuildMesh(this);
+    }
+
     public void update() {
         // TODO: 暂时留空
     }

@@ -68,6 +68,6 @@ public class GameEngine extends JPanel implements Runnable {
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        renderer.render(g, world, camera);
+        renderer.render(g, world, camera, input);
     }
 }

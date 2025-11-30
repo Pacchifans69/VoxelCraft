@@ -133,4 +133,10 @@ public class Chunk {
             }
         }
     }
+
+    public void setBlock(int x, int y, int z, byte id) {
+        if (x >= 0 && x < SIZE && y >= 0 && y < HEIGHT && z >= 0 && z < SIZE) {
+            blocks[x][y][z] = new Block(id);
+        }
+    }
 }

@@ -1,8 +1,12 @@
 package input;
 
 import render.Camera;
+import render.math.Vector3f;
+import util.Raycast;
+import world.Block;
 import world.World;
 
+import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
@@ -15,9 +19,8 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
     private boolean w, a, s, d;
     private boolean space, shift;
 
-    // --- 修改点 1: 大幅降低灵敏度 ---
-    // Y轴(Pitch)更低，符合人眼对垂直运动更敏感的习惯
-    private float mouseSensitivityX = 0.0010f; // 降低了一半
+
+    public Raycast.RayResult currentHit = null;
     private float mouseSensitivityY = 0.0005f; // 降低了原来的3/4
 
     private float moveSpeed = 0.15f;
@@ -26,6 +29,8 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
     private Component context;
     private Robot robot;
     private int centerX, centerY;
+    // 低Y轴(Pitch)，符合人眼对垂直运动更敏感的习惯
+    private float mouseSensitivityX = 0.0010f; // 降低了一半
 
     public InputHandler(Camera camera, World world) {
         this.camera = camera;
@@ -75,31 +80,38 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
         float dz = 0;
         float dy = 0;
 
+        currentHit = Raycast.cast(camera, world);
+
         // 获取当前 Yaw
         float yaw = camera.getRotation().y;
 
-        // --- 修正的核心 ---
-        // 之前：sin(yaw) --- 此时正角代表逆时针
-        // 现在：-sin(yaw) --- 强行反转X轴分量以适配摄像机矩阵
+        //-sin(yaw) 反转X轴分量以适配摄像机矩阵
 
         float sin = (float) Math.sin(yaw);
         float cos = (float) Math.cos(yaw);
 
         // 前方(Forward)计算
-        // 0度(Z轴)依然取决于 cos (不变，保持完美)
-        // 90度(X轴)取决于 sin (变了)
-        // 旧逻辑：forwardX = sin; forwardZ = -cos;
-        // 新逻辑：forwardX = -sin; forwardZ = -cos;
+        // 0度(Z轴)取决于 cos
+        // 90度(X轴)取决于 sin
+        Vector3f dir = camera.getDirection();
 
-        float forwardX = -sin;
-        float forwardZ = -cos;
+        // 投影到地面进行移动计算 (忽略 Y 轴分量并归一化)
+        float xVal = dir.x;
+        float zVal = dir.z;
+        float len = (float) Math.sqrt(xVal * xVal + zVal * zVal);
 
-        // 右方(Right)计算 (垂直于前方)
-        // 右方向量 X 取决于 cos，Z 取决于 sin
-        // 新逻辑保证 Right = Forward 顺时针转 90度
+        if (len > 0) {
+            xVal /= len; // 归一化后的 forward X
+            zVal /= len; // 归一化后的 forward Z
+        }
 
-        float rightX = cos;
-        float rightZ = -sin; // 同时也反转这里的 sin，解决 90度时的平移颠倒
+        float forwardX = xVal;
+        float forwardZ = zVal;
+
+        // 计算右向向量 (Z, -X) 也就是旋转90度
+        float rightX = -zVal;
+        float rightZ = xVal;
+
 
         // 这里的 WASD 逻辑本身不需要变，只需要上面算出的基准向量是对的
         if (w) {
@@ -142,16 +154,8 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 
             // 防止 robot 回中时的微小抖动
             if (deltaX == 0 && deltaY == 0) return;
-
-            // --- 修改点 2: 关键反转与灵敏度应用 ---
-
-            // 注意这里：mouseSensitivityX 前面加上了 负号 (-)
-            // 这是一个修正值。如果之前的移动是“反直觉”的，加个负号通常能直接解决
-            // 使得鼠标向右移 -> deltaX正 -> 减去角度 -> 视角向右转 (具体取决于你的 Math 库是左手还是右手系)
             float rotY = -deltaX * mouseSensitivityX;
 
-            // Pitch (上下) 通常保持默认方向（屏幕向下是正Y，所以向下移鼠标 -> 增加Pitch -> 看来像是低头/抬头）
-            // 如果你感觉上下也反了（比如想要“飞机拉杆”反转视角），可以在 deltaY 前面加负号
             float rotX = -deltaY * mouseSensitivityY;
 
             camera.rotate(rotX, rotY, 0);
@@ -192,9 +196,35 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 
     @Override
     public void mousePressed(MouseEvent e) {
+        // 1. 如果鼠标还没锁，点击任何键都是先锁住鼠标
         if (!isMouseLocked) {
-            // 点击重新锁定之前重新计算一下中心点，防止窗口刚才移动过
             initMouseLock(e.getComponent());
+            return;
+        }
+
+        // 2. 如果鼠标已锁，则处理游戏逻辑
+        // 执行射线投射
+        Raycast.RayResult res = this.currentHit;
+
+        if (res != null && res.hasHit) {
+            if (SwingUtilities.isLeftMouseButton(e)) {
+                // 左键：破坏方块 (设置为 AIR)
+                //System.out.println("Break: " + res.x + "," + res.y + "," + res.z); // Debug
+                world.setBlock(res.x, res.y, res.z, Block.AIR);
+            } else if (SwingUtilities.isRightMouseButton(e)) {
+                // 右键：放置方块
+                // 确保我们不会把自己卡死 (不放置在玩家正占据的坐标)
+                Vector3f camPos = camera.getPosition();
+                // 简单的防卡死检查：如果目标位置离相机太近(1格内)，则不放置
+                float distSq = (res.preX - camPos.x) * (res.preX - camPos.x) +
+                        (res.preY - camPos.y) * (res.preY - camPos.y) +
+                        (res.preZ - camPos.z) * (res.preZ - camPos.z);
+
+                if (distSq > 1.5f) {
+                    // 放置石头或者其他方块，为了好看我们可以轮换，这里先放石头
+                    world.setBlock(res.preX, res.preY, res.preZ, Block.STONE);
+                }
+            }
         }
     }
 

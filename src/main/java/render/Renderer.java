@@ -2,8 +2,10 @@ package render;
 
 import gfx.Lighting;
 import gfx.ZBuffer;
+import input.InputHandler;
 import render.math.Matrix4f;
 import render.math.Vector3f;
+import util.Raycast;
 import world.Chunk;
 import world.World;
 
@@ -30,14 +32,16 @@ public class Renderer {
 
     private void updateProjectionMatrix() {
         float fov = (float) Math.toRadians(70.0f);
-        float aspectRatio = (float) width / height;
-        // 近平面稍微调大一点点防止Z-fighting
+
+        // 修复点：确保除法是 float 运算
+        float aspectRatio = (float) width / (float) height;
+
         float zNear = 0.1f;
         float zFar = 1000.0f;
         this.projectionMatrix = Matrix4f.perspective(fov, aspectRatio, zNear, zFar);
     }
 
-    public void render(Graphics g, World world, Camera camera) {
+    public void render(Graphics g, World world, Camera camera, InputHandler input) {
         // 天空色设为淡淡的蓝色
         clear(0xFF87CEEB);
 
@@ -88,9 +92,94 @@ public class Renderer {
                 drawTriangleOptimized(verts[0], verts[2], verts[3], finalColor);
             }
         }
+
         g.drawImage(buffer, 0, 0, null);
+
+        // 4. 将显存绘制到窗口
+        g.drawImage(buffer, 0, 0, null);
+
+        if (input.currentHit != null && input.currentHit.hasHit) {
+            drawSelectionBox(g, mvp, input.currentHit);
+        }
+        // --- 5. 绘制 UI (Crosshair) ---
+        // 直接用 Graphics 在最上层画两条线
+        int cx = width / 2;
+        int cy = height / 2;
+        int size = 10;
+
+        // 设置颜色，异或模式或者纯色
+        g.setColor(Color.WHITE);
+        g.setXORMode(Color.BLACK); // 使得准星在白背景上是黑的，黑背景上是白的
+
+        g.drawLine(cx - size, cy, cx + size, cy); // 横线
+        g.drawLine(cx, cy - size, cx, cy + size); // 竖线
+
+        g.setPaintMode(); // 恢复正常绘图模式
+
+        // Debug info update
+        g.setColor(Color.WHITE);
+        g.drawString("Pos: " + String.format("%.1f, %.1f, %.1f",
+                camera.getPosition().x, camera.getPosition().y, camera.getPosition().z), 10, 20);
     }
 
+    private void drawSelectionBox(Graphics g, Matrix4f mvp, Raycast.RayResult hit) {
+        float x = hit.x;
+        float y = hit.y;
+        float z = hit.z;
+
+        // 为了防止 Z-fighting (线框和方块表面重叠看不清)，稍微让框大一点点 (offset)
+        float offset = -0.005f;
+        float minX = hit.x - offset;
+        float maxX = hit.x + 1.0f + offset;
+        float minY = hit.y - offset;
+        float maxY = hit.y + 1.0f + offset;
+        float minZ = hit.z - offset;
+        float maxZ = hit.z + 1.0f + offset;
+        // 立方体的 8 个顶点坐标
+        Vector3f[] corners = {
+                new Vector3f(minX, minY, minZ), new Vector3f(maxX, minY, minZ),
+                new Vector3f(maxX, maxY, minZ), new Vector3f(minX, maxY, minZ), // Front (Back in layout?)
+                new Vector3f(minX, minY, maxZ), new Vector3f(maxX, minY, maxZ),
+                new Vector3f(maxX, maxY, maxZ), new Vector3f(minX, maxY, maxZ)
+        };
+
+        Point[] screenPoints = new Point[8];
+        float halfWidth = width * 0.5f;
+        float halfHeight = height * 0.5f;
+
+        // 投影顶点
+        for (int i = 0; i < 8; i++) {
+            Vector3f ndc = mvp.transform(corners[i]);
+
+            // 简单剔除：如果有任何点在相机背面太远，就全部不画（简化逻辑）
+            // 更好的做法是 Line Clipping，但这里只是 debug，如果看不到线框就别画乱七八糟的线
+            if (ndc.z < -1.0f) return;
+
+            int sx = (int) ((ndc.x + 1.0f) * halfWidth);
+            int sy = (int) ((1.0f - ndc.y) * halfHeight);
+            screenPoints[i] = new Point(sx, sy);
+        }
+
+        // 绘制 12 条棱边
+        g.setColor(Color.BLACK); // 线框颜色
+        // g.setStroke(new BasicStroke(2)); // 如果需要加粗 (Graphics2D)
+
+        // 定义连线索引 (0-1-2-3-0 是一个面，4-5-6-7-4 是对面，然后连中间)
+        int[][] edges = {
+                {0, 1}, {1, 2}, {2, 3}, {3, 0}, //面1
+                {4, 5}, {5, 6}, {6, 7}, {7, 4}, //面2
+                {0, 4}, {1, 5}, {2, 6}, {3, 7}  //连接线
+        };
+
+        for (int[] edge : edges) {
+            Point p1 = screenPoints[edge[0]];
+            Point p2 = screenPoints[edge[1]];
+            // 简单的边界检查，防止过长线条
+            if (p1 != null && p2 != null) {
+                g.drawLine(p1.x, p1.y, p2.x, p2.y);
+            }
+        }
+    }
     private void clear(int color) {
         for (int i = 0; i < pixels.length; i++) pixels[i] = color;
         zBuffer.clear();
@@ -163,4 +252,5 @@ public class Renderer {
             this.z = z;
         }
     }
+
 }
