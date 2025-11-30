@@ -15,10 +15,9 @@ public class Camera {
         this.rotation = new Vector3f(0.0f, 0.0f, 0.0f);
     }
 
-    // ... getViewMatrix, getPosition, Setter 等保持不变 ...
+
 
     public Matrix4f getViewMatrix() {
-        // ... (保持之前的实现)
         Matrix4f negativeTranslation = Matrix4f.translation(-position.x, -position.y, -position.z);
         Matrix4f negativeRotX = Matrix4f.rotationX(-rotation.x);
         Matrix4f negativeRotY = Matrix4f.rotationY(-rotation.y);
@@ -26,7 +25,7 @@ public class Camera {
     }
 
     /**
-     * 解决问题 2：增加 Pitch 限制
+     1：增加 Pitch 限制
      */
     public void rotate(float dPitch, float dYaw, float dRoll) {
         this.rotation.x += dPitch;
@@ -41,8 +40,8 @@ public class Camera {
     }
 
     /**
-     * 解决问题 1：带碰撞检测的移动
-     * 采用“分离轴”逻辑：先尝试X移动，如果不撞则应用；再尝试Z...
+     2：带碰撞检测的移动
+     采用“分离轴”逻辑：先尝试X移动，如果不撞则应用；再尝试Z...
      */
     public void moveWithCollision(float dx, float dy, float dz, World world) {
         // 1. 尝试 X 轴移动
@@ -79,7 +78,7 @@ public class Camera {
 
         float r = PLAYER_WIDTH;
 
-        // 检查身体四周（比如脚踝高度）
+        // 检查身体四周
         // 偏移量 -1.5f 大概是眼睛高度减去身体高度，或者我们简化，认为Camera是头顶，往下检查
         // 假设 Position 是眼睛位置。脚底是 y - 1.6
         float footY = y - 1.6f;

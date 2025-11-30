@@ -32,7 +32,6 @@ public class World {
         return chunkList;
     }
 
-    // --- 新增：碰撞检测核心查询接口 ---
 
     /**
      * 查询世界坐标 (x,y,z) 处是否是实体方块
@@ -87,7 +86,7 @@ public class World {
         // 计算 Chunk 内相对坐标
         int localX = x % Chunk.SIZE;
         int localZ = z % Chunk.SIZE;
-        // Java 负数取模需要特殊处理，但这里我们假设都在正数范围内
+        // Java 负数取模需要特殊处理，但暂时假设都在正数范围内
 
         // 更新方块数据
         c.setBlock(localX, y, localZ, id);
