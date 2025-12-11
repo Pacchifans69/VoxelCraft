@@ -11,7 +11,7 @@ Voxel
 
 ![alt text](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)
 
-VoxelCraft is a **3D voxel sandbox game engine that is completely independent of external graphics libraries (such as OpenGL, LWJGL, or DirectX). It relies entirely on its own implementation.
+VoxelCraft is a **3D voxel sandbox game engine that is completely independent of external graphics libraries (such as OpenGL, LWJGL, or DirectX)**. It relies entirely on its own implementation.
 
 The entire rendering pipeline, math libraries, physics collision detection, and world generation algorithms are implemented from scratch using **Pure Java. This project explores the fundamental principles of computer graphics, demonstrating how to construct an interactive 3D world solely through CPU algorithms without any GPU hardware acceleration.
 
