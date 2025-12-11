@@ -18,7 +18,7 @@ The entire rendering pipeline, math libraries, physics collision detection, and 
 🚧 : This project is an educational graphics experiment using CPU software rendering, focused on learning rather than achieving commercial-grade performance.
 
 <p align="center">
-<img src="path/to/your/screenshot.png" alt="VoxelCraft Demo" width="600"/>
+<img src="VoxelCraft\screenshot.png" alt="VoxelCraft Demo" width="600"/>
 </p>
 
 ✨ Core Features
